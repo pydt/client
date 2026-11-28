@@ -112,7 +112,7 @@ export class GameComponent implements OnInit, OnDestroy {
   }
 
   openGameOnWeb(): void {
-    window.pydtApi.ipc.send(RPC_TO_MAIN.OPEN_URL, `https://playyourdamnturn.com/game/${this.game.gameId}`);
+    window.pydtApi.ipc.send(RPC_TO_MAIN.OPEN_URL, `https://www.playyourdamnturn.com/game/${this.game.gameId}`);
   }
 
   readSmack(): void {
