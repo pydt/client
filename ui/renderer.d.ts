@@ -3,7 +3,12 @@ import { RPC_INVOKE, RPC_TO_MAIN, RPC_TO_RENDERER } from "./rpcChannels";
 export interface PydtApi {
   openUrl: (url: string) => void;
   setAutostart: (enable: boolean) => void;
-  startChokidar: (params: { path: string; awaitWriteFinish: boolean }) => Promise<string>;
+  startChokidar: (params: {
+    path: string;
+    awaitWriteFinish: boolean;
+    // Skip change events on this file while its modified time and size are unchanged
+    ignoreUnchanged?: { path: string; mtimeMs: number; size: number };
+  }) => Promise<string>;
   readFileGzipped: (path: string) => Promise<Uint8Array>;
   gunzip: (data: Uint8Array) => Promise<Uint8Array>;
   ipc: {
@@ -19,7 +24,7 @@ export interface PydtApi {
     readFileSync: (path: string) => Uint8Array;
     readdirSync: (path: string) => string[];
     renameSync: (oldPath: string, newPath: string) => void;
-    statSync: (path: string) => { ctime: Date; isDirectory: boolean };
+    statSync: (path: string) => { ctime: Date; mtimeMs: number; size: number; isDirectory: boolean };
     unlinkSync: (path: string) => void;
     writeFileSync: (path: string, data: Uint8Array) => void;
   };

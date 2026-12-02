@@ -27,6 +27,23 @@ electron.contextBridge.exposeInMainWorld("pydtApi", {
       });
 
       const changeDetected = p => {
+        // The turn we just downloaded: cloud folders like OneDrive change its attributes shortly
+        // after it's written (worse after waking from sleep), which fires a change event even though
+        // nothing was saved. Only count it if its contents (modified time or size) changed.
+        const unchanged = arg.ignoreUnchanged;
+
+        if (unchanged && path.normalize(p) === path.normalize(unchanged.path)) {
+          try {
+            const stat = fs.statSync(p);
+
+            if (stat.mtimeMs === unchanged.mtimeMs && stat.size === unchanged.size) {
+              return;
+            }
+          } catch {
+            // Gone or unreadable: let it through so the upload step reports it
+          }
+        }
+
         electron.ipcRenderer.send(RPC_TO_MAIN.SHOW_WINDOW);
         watcher.close();
         watcher = null;
@@ -127,6 +144,8 @@ electron.contextBridge.exposeInMainWorld("pydtApi", {
 
       return {
         ctime: stat.ctime,
+        mtimeMs: stat.mtimeMs,
+        size: stat.size,
         isDirectory: stat.isDirectory(),
       };
     },

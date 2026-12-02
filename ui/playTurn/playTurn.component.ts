@@ -78,6 +78,8 @@ export class PlayTurnComponent implements OnInit, OnDestroy {
   private saveDir: string;
   private archiveDir: string;
   private saveFileToPlay: string;
+  // The turn file as we wrote it, so the save watcher can ignore metadata-only changes to it
+  private downloadedFile: { path: string; mtimeMs: number; size: number };
   private civ6AutostartAttempted = false;
   lastTurnText$: Observable<string>;
   private readonly destroy$ = new Subject<void>();
@@ -181,6 +183,10 @@ export class PlayTurnComponent implements OnInit, OnDestroy {
         try {
           window.pydtApi.fs.writeFileSync(this.saveFileToPlay, data.data);
 
+          const written = window.pydtApi.fs.statSync(this.saveFileToPlay);
+
+          this.downloadedFile = { path: this.saveFileToPlay, mtimeMs: written.mtimeMs, size: written.size };
+
           await new Promise(sleepResolve => setTimeout(sleepResolve, 500));
 
           const url = this.civGame.runUrls[this.settings.getGameStore(this.civGame)];
@@ -192,11 +198,7 @@ export class PlayTurnComponent implements OnInit, OnDestroy {
               window.pydtApi.ipc.send(RPC_TO_MAIN.OPEN_URL, url);
             }
 
-            // OneDrive (and maybe other cloud providers) like to modify
-            // the metadata of files after they are written, which can cause
-            // the "change detector" to fire spuriously. Wait a little longer than
-            // normal before starting the watch to allow this to settle first.
-            await this.watchForSave(10000);
+            await this.watchForSave();
 
             if (this.settings.autoPlay && this.saveFileToUpload) {
               await this.submitFile();
@@ -276,26 +278,27 @@ export class PlayTurnComponent implements OnInit, OnDestroy {
     });
   }
 
-  public watchForSave(delayMs = 5000): Promise<void> {
+  // Starts watching right away, so an early save isn't missed (forum #14520). Cloud folders like OneDrive
+  // touching the downloaded file's attributes (PR #150) are filtered out by ignoreUnchanged, not by waiting.
+  public async watchForSave(): Promise<void> {
     this.curBytes = this.maxBytes = null;
     this.status = "Downloaded file!<br />Play Your Damn Turn!";
     this.saveFileToUpload = null;
     this.abort = false;
     this.downloaded = true;
 
-    return new Promise(resolve => setTimeout(resolve, delayMs)).then(async () => {
-      const path = await window.pydtApi.startChokidar({
-        path: this.saveDir,
-        awaitWriteFinish: this.civGame.awaitWriteFinish,
-      });
+    const path = await window.pydtApi.startChokidar({
+      path: this.saveDir,
+      awaitWriteFinish: this.civGame.awaitWriteFinish,
+      ignoreUnchanged: this.downloadedFile,
+    });
 
-      this.ngZone.run(() => {
-        this.status = `Detected new save: ${window.pydtApi.path
-          .basename(path)
-          .replace(`.${this.civGame.saveExtension}`, "")}.  Submit turn?`;
-        this.downloaded = false;
-        this.saveFileToUpload = path;
-      });
+    this.ngZone.run(() => {
+      this.status = `Detected new save: ${window.pydtApi.path
+        .basename(path)
+        .replace(`.${this.civGame.saveExtension}`, "")}.  Submit turn?`;
+      this.downloaded = false;
+      this.saveFileToUpload = path;
     });
   }
 
@@ -316,9 +319,9 @@ export class PlayTurnComponent implements OnInit, OnDestroy {
       }
 
       // The detected save was moved or deleted before it was submitted (Rollbar #2633, #2637, #2638).
-      // Watch for the next save instead of sitting on "Uploading..." forever. No delay: if the game was
-      // replacing the file (delete, then write) when Submit was clicked, the new one is about to land.
-      void this.watchForSave(0);
+      // Watch for the next save instead of sitting on "Uploading..." forever. If the game was replacing
+      // the file (delete, then write) when Submit was clicked, the new one is about to land.
+      void this.watchForSave();
       this.status = `Couldn't find the save file ${window.pydtApi.path.basename(
         fileBeingUploaded,
       )} anymore.<br />Save your turn in game again and PYDT will pick it up.`;

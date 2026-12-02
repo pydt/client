@@ -301,6 +301,20 @@ input {
     border-top-left-radius: 0;
     border-top-right-radius: 0;
     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+
+    // pointer-events above (so clicks on a disabled button don't fall through to the games below)
+    // also brings back hover; keep a disabled button looking disabled
+    &:disabled {
+      cursor: not-allowed;
+      opacity: 0.45;
+      box-shadow: none;
+
+      &:hover {
+        color: var(--bs-btn-disabled-color);
+        background-color: var(--bs-btn-disabled-bg);
+        border-color: var(--bs-btn-disabled-border-color);
+      }
+    }
   }
 }
 

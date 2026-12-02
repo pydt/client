@@ -152,6 +152,9 @@ export class HomeComponent implements OnInit, OnDestroy {
   }
 
   refresh(): void {
+    // Ask the API, like a restart does, rather than the cached game list (it can lag a change made
+    // on the site, such as surrendering, forum #14520); this also gets a fresh poll URL
+    this.pollUrl = "";
     void this.safeLoadGames();
     this.refreshDisabled = true;
     setTimeout(() => {
