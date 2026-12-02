@@ -1,6 +1,7 @@
 <div>
   <!-- Stays at the top while scrolling; buttons wrap instead of overlapping in a narrow window -->
-  <div class="home-toolbar">
+  <!-- With only Refresh to show, the bar takes no room and Refresh tucks into the first game's corner (forum #14510) -->
+  <div class="home-toolbar" [class.home-toolbar-compact]="!updateAvailable && !hasUnreadSmack">
     @if (updateAvailable) {
       <button type="button" class="btn btn-sm btn-success" (click)="promptForUpdate()">
         Update Available - Click to Install
@@ -12,8 +13,15 @@
           Clear All Smack Talk Notifications
         </button>
       }
-      <button type="button" class="btn btn-sm btn-secondary" [disabled]="refreshDisabled" (click)="refresh()">
-        Refresh
+      <button
+        type="button"
+        class="btn btn-sm btn-secondary home-refresh"
+        title="Refresh"
+        aria-label="Refresh"
+        [disabled]="refreshDisabled"
+        (click)="refresh()"
+      >
+        <i class="fa fa-refresh" aria-hidden="true"></i>
       </button>
     </div>
   </div>

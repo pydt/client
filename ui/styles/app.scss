@@ -318,6 +318,21 @@ input {
   }
 }
 
+// Only Refresh showing: the bar takes no height, so the games start at the top and Refresh hangs over the
+// first game's top-right corner. That game's header leaves room for it (round / last turn stays visible).
+.home-toolbar-compact {
+  height: 0;
+}
+
+// Game list: the same 0.5rem gap between games as above the first one
+pydt-game .card {
+  margin-bottom: 0.5rem;
+}
+
+.home-toolbar-compact ~ div > div:first-child .game-header {
+  padding-right: 3rem;
+}
+
 .home-toolbar-end {
   display: flex;
   flex-wrap: wrap;
