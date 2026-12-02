@@ -1,7 +1,7 @@
 {
   "name": "playyourdamnturn",
   "productName": "Play Your Damn Turn Client",
-  "version": "2.2.5",
+  "version": "2.2.6",
   "description": "Desktop Client to assist with playing your damn turns.",
   "author": "playyourdamnturn.com",
   "main": "app_compiled/main.js",
@@ -9,7 +9,7 @@
     "*.js"
   ],
   "engines": {
-    "node": ">=22.0.0"
+    "node": ">=26.12.1"
   },
   "scripts": {
     "build": "build-electron"
