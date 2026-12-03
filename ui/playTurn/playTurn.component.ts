@@ -145,7 +145,7 @@ export class PlayTurnComponent implements OnInit, OnDestroy {
       throw err;
     }
 
-    this.turnDownloader = this.turnCacheService.get(this.playTurnState.game.gameId);
+    this.turnDownloader = this.turnCacheService.get(this.playTurnState.game);
 
     this.turnDownloader.startDownload();
 

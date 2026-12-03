@@ -193,7 +193,16 @@ export class TurnCacheService {
     }
   }
 
-  get(gameId: string): TurnDownloader {
-    return this.cache.find(x => x.game.gameId === gameId);
+  // Home shows a turn's Play button before it calls updateGames for that list (and an overlapping
+  // load can drop it again), so start a downloader here if there isn't one yet (Rollbar #2639)
+  get(game: Game): TurnDownloader {
+    let downloader = this.cache.find(x => x.game.gameId === game.gameId);
+
+    if (!downloader) {
+      downloader = new TurnDownloader(game, this.gameService, this.busyService);
+      this.cache.push(downloader);
+    }
+
+    return downloader;
   }
 }
