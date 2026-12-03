@@ -124,7 +124,7 @@ input {
 .modal-header,
 .modal-body,
 .modal-footer {
-  padding: 10px;
+  padding: 0.5rem;
 }
 
 .modal-near-fullscreen {
@@ -146,17 +146,17 @@ input {
   .modal-body {
     min-height: 0;
     overflow-y: auto;
-    // Rows' -12px gutters stick 2px past the 10px modal padding; don't add a scrollbar for that
+    // Rows' -12px gutters stick past the 0.5rem modal padding; don't add a scrollbar for that
     overflow-x: hidden;
   }
 
   // Keep the tab row visible at the top of the scrolling body
   .modal-body .scroll-tabs {
     position: sticky;
-    top: -10px; // the body's top padding, so the row sits flush with the header when stuck
+    top: -0.5rem; // the body's top padding, so the row sits flush with the header when stuck
     z-index: 2;
-    margin-top: -10px;
-    padding-top: 10px;
+    margin-top: -0.5rem;
+    padding-top: 0.5rem;
     background: #fff;
   }
 }
@@ -249,7 +249,7 @@ input {
 // Cards (replacing BS3 panels) ===============================================
 
 .card {
-  margin-bottom: 0.75rem;
+  margin-bottom: 0.5rem;
   border: 0;
   border-radius: 0.5rem;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
@@ -322,11 +322,6 @@ input {
 // first game's top-right corner. That game's header leaves room for it (round / last turn stays visible).
 .home-toolbar-compact {
   height: 0;
-}
-
-// Game list: the same 0.5rem gap between games as above the first one
-pydt-game .card {
-  margin-bottom: 0.5rem;
 }
 
 .home-toolbar-compact ~ div > div:first-child .game-header {

@@ -11,6 +11,10 @@ $secondary: #95a5a6;
 
 // Body
 $body-bg:    #ddd;
+
+// Spacing: 0.5rem between the window edge and the content on every screen (container-fluid
+// pads by half of this), matching the gaps between cards
+$container-padding-x: 1rem;
 $modal-content-bg: #fff;
 $dropdown-bg: #fff;
 $tooltip-bg: #2C3E50;
