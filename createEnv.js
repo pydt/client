@@ -19,24 +19,21 @@ const environment = {
   version: JSON.parse(fs.readFileSync("app/package.json", "utf-8")).version,
   platform: process.platform,
   apiUrl: "https://api.playyourdamnturn.com",
-  iotClientAccessKey: process.env.IOT_CLIENT_ACCESS_KEY || "",
-  iotClientSecretKey: process.env.IOT_CLIENT_SECRET_KEY || "",
+  // AppSync Events API for live updates (api serverless.yml EventsDomainName)
+  eventsDomain: "events.playyourdamnturn.com",
 };
 
 if (!environment.production) {
   try {
-    environment.apiUrl = fs.readFileSync("../api-dev-url.txt", "utf-8");
+    environment.apiUrl = fs.readFileSync("../api-dev-url.txt", "utf-8").trim();
     console.log("Using " + environment.apiUrl + " for API URL!");
   } catch (Error) {
     console.log("There wasn't anything in ../api-dev-url.txt, using prod api url...");
   }
 }
 
-if (fs.existsSync("iot-client-creds.json")) {
-  console.log("Using IoT creds from file...");
-  Object.assign(environment, JSON.parse(fs.readFileSync("iot-client-creds.json")));
-} else {
-  console.log("Using IoT creds from environment...");
+if (environment.apiUrl.includes("api-dev.")) {
+  environment.eventsDomain = "events-dev.playyourdamnturn.com";
 }
 
 fs.writeFileSync("ui/environments/environment.build.ts", `export const environment = ${JSON.stringify(environment)};`);

@@ -2,7 +2,6 @@ export enum RPC_TO_MAIN {
   APPLY_UPDATE = "apply-update",
   SHOW_NOTIFICATION = "show-notification",
   SHOW_WINDOW = "show-window",
-  START_IOT = "start-iot",
   SET_TURN_API_ENABLED = "set-turn-api-enabled",
   UPDATE_TURNS_AVAILABLE = "update-turns-available",
   LOG_INFO = "log-info",
@@ -12,9 +11,6 @@ export enum RPC_TO_MAIN {
 }
 
 export enum RPC_TO_RENDERER {
-  IOT_CONNECT = "iot-connect",
-  IOT_ERROR = "iot-error",
-  IOT_MESSAGE = "iot-message",
   SHOW_ABOUT_MODAL = "show-about-modal",
   SHOW_SETTINGS_MODAL = "show-settings-modal",
   SHOW_UPDATE_MODAL = "show-update-modal",

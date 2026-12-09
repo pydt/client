@@ -12,6 +12,7 @@ import { environment } from "./environments/environment";
 import { PlayTurnState } from "./playTurn/playTurnState.service";
 import { RollbarErrorHandler, rollbarFactory, RollbarService } from "./rollbarErrorHandler";
 import { AuthService } from "./shared/authService";
+import { EventsService } from "./shared/eventsService";
 import { PydtSettingsFactory } from "./shared/pydtSettings";
 import { SafeMetadataLoader } from "./shared/safeMetadataLoader";
 import { TurnCacheService } from "./shared/turnCacheService";
@@ -49,6 +50,7 @@ export const appConfig: ApplicationConfig = {
     { provide: ErrorHandler, useClass: RollbarErrorHandler },
     { provide: RollbarService, useFactory: rollbarFactory },
     AuthService,
+    EventsService,
     { provide: HTTP_INTERCEPTORS, useExisting: BusyService, multi: true },
     { provide: HTTP_INTERCEPTORS, useExisting: DateInterceptor, multi: true },
     { provide: HTTP_INTERCEPTORS, useExisting: MetadataCacheService, multi: true },

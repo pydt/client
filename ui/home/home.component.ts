@@ -2,15 +2,15 @@ import { HttpClient } from "@angular/common/http";
 import { Component, OnDestroy, OnInit, inject, ChangeDetectionStrategy } from "@angular/core";
 import { ActivatedRoute, NavigationEnd, Router } from "@angular/router";
 import { difference, orderBy } from "lodash-es";
-import { BusyService, Game, ProfileCacheService, SteamProfileMap, User, UserService } from "pydt-shared";
+import { BusyService, Configuration, Game, ProfileCacheService, SteamProfileMap, User, UserService } from "pydt-shared";
 import { Observable, Subscription, timer } from "rxjs";
 import { map } from "rxjs/operators";
 import { TurnCacheService } from "../shared/turnCacheService";
 import { AuthService } from "../shared/authService";
 import { DiscourseInfo } from "../shared/discourseInfo";
 import { UpdateService } from "../shared/updateService";
-import { environment } from "../environments/environment";
-import { RPC_INVOKE, RPC_TO_MAIN, RPC_TO_RENDERER } from "../rpcChannels";
+import { EventsService } from "../shared/eventsService";
+import { RPC_INVOKE, RPC_TO_MAIN } from "../rpcChannels";
 import { GameComponent, gameTitleFor } from "./game.component";
 import { PlayTurnState } from "../playTurn/playTurnState.service";
 import { PydtSettingsData, PydtSettingsFactory } from "../shared/pydtSettings";
@@ -43,6 +43,8 @@ export class HomeComponent implements OnInit, OnDestroy {
   private readonly playTurnState = inject(PlayTurnState);
   private readonly pydtSettingsFactory = inject(PydtSettingsFactory);
   private readonly metadataLoader = inject(SafeMetadataLoader);
+  private readonly events = inject(EventsService);
+  private readonly apiConfig = inject(Configuration);
 
   games: Game[];
   gamePlayerProfiles: SteamProfileMap = {};
@@ -59,7 +61,7 @@ export class HomeComponent implements OnInit, OnDestroy {
   private destroyed = false;
   private lastNotification: Date;
   private pollUrl: string;
-  private iotConnected = false;
+  private eventsSub: Subscription;
   private sortedTurns: GameWithYourTurn[];
   private yourTurns: GameWithYourTurn[];
   private navigationSubscription: Subscription;
@@ -93,6 +95,11 @@ export class HomeComponent implements OnInit, OnDestroy {
         void this.safeLoadGames();
       });
 
+      // Live updates (new turn, new smack talk) refresh right away; polling stays as the fallback
+      this.eventsSub = this.events.events$.subscribe(() => {
+        void this.safeLoadGames();
+      });
+
       this.updateService.listen();
 
       this.updateSub = this.updateService.newVersion$.subscribe(version => {
@@ -111,7 +118,6 @@ export class HomeComponent implements OnInit, OnDestroy {
         if (e instanceof NavigationEnd) {
           void this.authService.getUser(true).then(user => {
             this.user = user;
-            this.iotConnected = false;
             this.pollUrl = "";
             void this.safeLoadGames();
           });
@@ -144,11 +150,13 @@ export class HomeComponent implements OnInit, OnDestroy {
       this.settingsChangedSub = null;
     }
 
-    this.destroyed = true;
+    if (this.eventsSub) {
+      this.eventsSub.unsubscribe();
+      this.eventsSub = null;
+    }
 
-    window.pydtApi.ipc.removeAllListeners(RPC_TO_RENDERER.IOT_CONNECT);
-    window.pydtApi.ipc.removeAllListeners(RPC_TO_RENDERER.IOT_ERROR);
-    window.pydtApi.ipc.removeAllListeners(RPC_TO_RENDERER.IOT_MESSAGE);
+    this.events.disconnect();
+    this.destroyed = true;
   }
 
   refresh(): void {
@@ -205,7 +213,7 @@ export class HomeComponent implements OnInit, OnDestroy {
     while (count < 3) {
       try {
         this.user = await this.authService.getUser(false);
-        this.configureIot();
+        this.connectEvents();
         await this.loadGames();
         this.errorLoading = false;
         return;
@@ -341,41 +349,11 @@ export class HomeComponent implements OnInit, OnDestroy {
     return result;
   }
 
-  configureIot(): void {
-    if (this.iotConnected) {
-      return;
+  // Reconnects only if the user or token changed (switching users, logging in again)
+  private connectEvents(): void {
+    if (this.user) {
+      this.events.connect(this.user.steamId, this.apiConfig.apiKeys?.Authorization);
     }
-
-    if (!this.user) {
-      return;
-    }
-
-    const env = environment.production ? "prod" : "dev";
-    const topic = `/pydt/${env}/user/${this.user.steamId}/gameupdate`;
-
-    window.pydtApi.ipc.receive(RPC_TO_RENDERER.IOT_CONNECT, () => {
-      // eslint-disable-next-line no-console
-      console.log("connected to IoT!");
-    });
-
-    window.pydtApi.ipc.receive(RPC_TO_RENDERER.IOT_ERROR, data => {
-      // eslint-disable-next-line no-console
-      console.error("IoT error...", data);
-    });
-
-    window.pydtApi.ipc.receive<{ topic: string }>(RPC_TO_RENDERER.IOT_MESSAGE, data => {
-      // eslint-disable-next-line no-console
-      console.log("received message from topic ", data.topic);
-      void this.safeLoadGames();
-    });
-
-    window.pydtApi.ipc.send(RPC_TO_MAIN.START_IOT, {
-      topic,
-      accessKey: environment.iotClientAccessKey,
-      secretKey: environment.iotClientSecretKey,
-    });
-
-    this.iotConnected = true;
   }
 
   setSortedTurns(): void {

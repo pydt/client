@@ -3,6 +3,5 @@ export const environment = {
   version: "dev",
   platform: "dev",
   apiUrl: "https://api.playyourdamnturn.com",
-  iotClientAccessKey: "",
-  iotClientSecretKey: "",
+  eventsDomain: "events.playyourdamnturn.com",
 };

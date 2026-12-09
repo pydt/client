@@ -2,7 +2,6 @@ import "source-map-support/register";
 import * as electron from "electron";
 import open from "open";
 import { default as log } from "electron-log";
-import { configureIot } from "./iot.js";
 import { getAppIcon, getWindow, createWindow, forceShowWindow } from "./window.js";
 import { checkForUpdates } from "./appUpdater.js";
 import { RPC_INVOKE, RPC_TO_MAIN } from "./rpcChannels.js";
@@ -95,7 +94,5 @@ contextMenu({
     const win = await createWindow();
 
     checkForUpdates(win);
-
-    configureIot(electron, win);
   });
 })();
