@@ -1,39 +1,71 @@
-@if (!!games) {
-  <div class="card" [ngClass]="{ 'card-primary': yourTurn }">
-    <div class="card-header game-header">
-      <a class="game-title" href="javascript:void(0)" (click)="openGameOnWeb()" [title]="gameTitle">
-        <img src="https://www.playyourdamnturn.com/img/game_{{ civGame?.id }}.png?v=2" alt="" />
-        <span>{{ gameTitle }}</span>
-      </a>
-      @if (game.gameTurnRangeKey > 1) {
-        <small class="game-meta">Round {{ game.round }} · {{ lastTurnText$ | async }}</small>
-      }
-    </div>
-    <div class="card-body">
-      <div class="row" style="padding-left: 13px; padding-right: 13px">
-        <pydt-game-players [game]="game" [gamePlayerProfiles]="gamePlayerProfiles"></pydt-game-players>
-      </div>
-      @if (newDiscoursePost) {
-        <div>
-          <button type="submit" class="btn btn-primary btn-sm d-block w-100" (click)="readSmack()">
-            Read New Smack Talk Post!
-          </button>
-        </div>
-      }
-      @if (yourTurn && game.gameTurnRangeKey > 1) {
-        <div>
-          <button type="submit" class="btn btn-primary btn-sm d-block w-100" (click)="playTurn()">
-            {{ playText }}
-          </button>
-        </div>
-      }
-      @if (yourTurn && game.gameTurnRangeKey === 1) {
-        <div>
-          <button type="submit" class="btn btn-primary btn-sm d-block w-100" (click)="openGameOnWeb()">
-            You must submit the initial game turn on the website.
-          </button>
-        </div>
-      }
-    </div>
+<div class="card" [ngClass]="{ 'card-primary': yourTurn() }">
+  <div class="card-header game-header">
+    <a class="game-title" href="javascript:void(0)" (click)="openGameOnWeb()" [title]="gameTitle()">
+      <img src="https://www.playyourdamnturn.com/img/game_{{ civGame()?.id }}.png?v=2" alt="" />
+      <span>{{ gameTitle() }}</span>
+    </a>
+    @if (game().gameTurnRangeKey > 1) {
+      <small class="game-meta">Round {{ game().round }} · {{ lastTurnText$ | async }}</small>
+    }
   </div>
-}
+  <div class="card-body">
+    <div class="row" style="padding-left: 13px; padding-right: 13px">
+      <pydt-game-players [game]="game()" [gamePlayerProfiles]="gamePlayerProfiles()"></pydt-game-players>
+    </div>
+    @if (newDiscoursePost()) {
+      <div>
+        <button type="submit" class="btn btn-primary btn-sm d-block w-100" (click)="readSmack()">
+          Read New Smack Talk Post!
+        </button>
+      </div>
+    }
+    @if (gameOver()) {
+      <div class="game-over">
+        <p>
+          <strong>Everyone else has left this game, so it's over.</strong> End it to take it off your list, or open it
+          on the website to download saves.
+        </p>
+        @if (endError()) {
+          <p class="text-danger">{{ endError() }}</p>
+        }
+        @if (!confirmingEnd()) {
+          <button type="button" class="btn btn-danger btn-sm d-block w-100" (click)="confirmingEnd.set(true)">
+            End Game
+          </button>
+        } @else {
+          <p class="confirm-text">End {{ game().displayName }} for good? This can't be undone.</p>
+          <div class="confirm-buttons">
+            <button
+              type="button"
+              class="btn btn-secondary btn-sm"
+              [disabled]="ending()"
+              (click)="confirmingEnd.set(false)"
+            >
+              Cancel
+            </button>
+            <button type="button" class="btn btn-danger btn-sm" [disabled]="ending()" (click)="endGame()">
+              {{ ending() ? "Ending..." : "Yes, End Game" }}
+            </button>
+          </div>
+        }
+        @if (canPlayAnyway() && !confirmingEnd()) {
+          <a class="play-anyway" href="javascript:void(0)" (click)="playTurn()">Play turn anyway</a>
+        }
+      </div>
+    }
+    @if (yourTurn() && game().gameTurnRangeKey > 1) {
+      <div>
+        <button type="submit" class="btn btn-primary btn-sm d-block w-100" (click)="playTurn()">
+          {{ playText() }}
+        </button>
+      </div>
+    }
+    @if (yourTurn() && game().gameTurnRangeKey === 1) {
+      <div>
+        <button type="submit" class="btn btn-primary btn-sm d-block w-100" (click)="openGameOnWeb()">
+          You must submit the initial game turn on the website.
+        </button>
+      </div>
+    }
+  </div>
+</div>

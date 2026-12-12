@@ -43,6 +43,8 @@
               [discoursePostNumber]="discourseInfo[game.gameId]"
               [gamePlayerProfiles]="gamePlayerProfiles"
               [yourTurn]="game.yourTurn"
+              [gameOver]="game.gameOver"
+              (gameEnded)="gameEnded($event)"
             ></pydt-game>
           </div>
         }

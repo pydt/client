@@ -11,7 +11,7 @@ import { DiscourseInfo } from "../shared/discourseInfo";
 import { UpdateService } from "../shared/updateService";
 import { EventsService } from "../shared/eventsService";
 import { RPC_INVOKE, RPC_TO_MAIN } from "../rpcChannels";
-import { GameComponent, gameTitleFor } from "./game.component";
+import { GameComponent, gameTitleFor, isGameOverFor } from "./game.component";
 import { PlayTurnState } from "../playTurn/playTurnState.service";
 import { PydtSettingsData, PydtSettingsFactory } from "../shared/pydtSettings";
 import { SafeMetadataLoader } from "../shared/safeMetadataLoader";
@@ -21,6 +21,8 @@ const TOAST_INTERVAL: number = 14.5 * 60 * 1000;
 
 interface GameWithYourTurn extends Game {
   yourTurn: boolean;
+  // Everyone else has left: no notifications or auto-play, and the card offers End Game instead
+  gameOver: boolean;
   hasSmackTalk: boolean;
 }
 
@@ -356,12 +358,24 @@ export class HomeComponent implements OnInit, OnDestroy {
     }
   }
 
+  gameEnded(gameId: string): void {
+    // The api's cached game list catches up a moment later, so drop the game here straight away
+    this.games = this.games.filter(x => x.gameId !== gameId);
+    this.setSortedTurns();
+    this.notifyMain();
+  }
+
   setSortedTurns(): void {
-    this.sortedTurns = this.games.map(game => ({
-      ...game,
-      yourTurn: !!game.inProgress && game.currentPlayerSteamId === this.user.steamId,
-      hasSmackTalk: DiscourseInfo.isNewSmackTalkPost(game, this.user, this.discourseInfo[game.gameId] || 0),
-    }));
+    this.sortedTurns = this.games.map(game => {
+      const gameOver = isGameOverFor(game, this.user.steamId);
+
+      return {
+        ...game,
+        yourTurn: !gameOver && !!game.inProgress && game.currentPlayerSteamId === this.user.steamId,
+        gameOver,
+        hasSmackTalk: DiscourseInfo.isNewSmackTalkPost(game, this.user, this.discourseInfo[game.gameId] || 0),
+      };
+    });
 
     this.yourTurns = orderBy(
       this.sortedTurns.filter(x => x.yourTurn),
@@ -371,8 +385,8 @@ export class HomeComponent implements OnInit, OnDestroy {
 
     const others = orderBy(
       difference(this.sortedTurns, this.yourTurns),
-      [x => x.hasSmackTalk, x => x.updatedAt],
-      ["desc", "desc"],
+      [x => x.gameOver, x => x.hasSmackTalk, x => x.updatedAt],
+      ["desc", "desc", "desc"],
     );
 
     this.sortedTurns = [...this.yourTurns, ...others];

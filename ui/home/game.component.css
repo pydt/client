@@ -43,3 +43,32 @@
 button {
   margin-top: 10px;
 }
+
+.game-over {
+  margin-top: 10px;
+  font-size: 0.875rem;
+}
+
+.game-over p {
+  margin-bottom: 0;
+}
+
+.confirm-text {
+  margin-top: 10px;
+}
+
+.confirm-buttons {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.confirm-buttons button {
+  flex: 1;
+}
+
+.play-anyway {
+  display: block;
+  margin-top: 6px;
+  font-size: 0.8rem;
+  text-align: center;
+}
