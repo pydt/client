@@ -17,7 +17,12 @@ import { PydtSettingsData, PydtSettingsFactory } from "../shared/pydtSettings";
 import { SafeMetadataLoader } from "../shared/safeMetadataLoader";
 
 const POLL_INTERVAL: number = 600 * 1000;
-const TOAST_INTERVAL: number = 14.5 * 60 * 1000;
+
+// What we've already shown a notification for, for as long as the app runs (the home screen is recreated
+// after playing a turn, so this can't live on the component). Every reload used to re-notify about any turn
+// that was still waiting, which looked like "it's your turn" when nothing had changed (forum #9205).
+const notifiedTurns = new Set<string>();
+const notifiedSmackTalk = new Set<string>();
 
 interface GameWithYourTurn extends Game {
   yourTurn: boolean;
@@ -61,7 +66,6 @@ export class HomeComponent implements OnInit, OnDestroy {
   private updateSub: Subscription;
   private settingsChangedSub: Subscription | null = null;
   private destroyed = false;
-  private lastNotification: Date;
   private pollUrl: string;
   private eventsSub: Subscription;
   private sortedTurns: GameWithYourTurn[];
@@ -131,7 +135,6 @@ export class HomeComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this.lastNotification = null;
     if (this.timerSub) {
       this.timerSub.unsubscribe();
       this.timerSub = null;
@@ -311,40 +314,33 @@ export class HomeComponent implements OnInit, OnDestroy {
 
     this.notifyMain();
 
-    let notificationShown = false;
+    const newTurns = turnsToNotify.filter(x => !notifiedTurns.has(`${x.gameId}:${x.gameTurnRangeKey}`));
 
-    if (!this.lastNotification || new Date().getTime() - this.lastNotification.getTime() > TOAST_INTERVAL) {
-      if (turnsToNotify.length) {
-        window.pydtApi.ipc.send(RPC_TO_MAIN.SHOW_NOTIFICATION, {
-          title: "Play Your Damn Turn!",
-          body: turnsToNotify.map(x => x.displayName).join(", "),
-        });
-        notificationShown = true;
-      }
-
-      if (smackTalk.length) {
-        window.pydtApi.ipc.send(RPC_TO_MAIN.SHOW_NOTIFICATION, {
-          title: "New Smack Talk Message!",
-          body: smackTalk.join(", "),
-        });
-        notificationShown = true;
-      }
+    if (newTurns.length) {
+      window.pydtApi.ipc.send(RPC_TO_MAIN.SHOW_NOTIFICATION, {
+        title: "Play Your Damn Turn!",
+        body: newTurns.map(x => x.displayName).join(", "),
+      });
+      newTurns.forEach(x => notifiedTurns.add(`${x.gameId}:${x.gameTurnRangeKey}`));
     }
 
-    if (notificationShown) {
-      this.lastNotification = new Date();
+    const newSmackTalk = smackTalk.filter(x => !notifiedSmackTalk.has(`${x.gameId}:${x.latestDiscoursePostNumber}`));
+
+    if (newSmackTalk.length) {
+      window.pydtApi.ipc.send(RPC_TO_MAIN.SHOW_NOTIFICATION, {
+        title: "New Smack Talk Message!",
+        body: newSmackTalk.map(x => x.displayName).join(", "),
+      });
+      newSmackTalk.forEach(x => notifiedSmackTalk.add(`${x.gameId}:${x.latestDiscoursePostNumber}`));
     }
   }
 
-  private findUnreadSmack() {
-    // Notify about smack talk
-    const result = this.games
-      .filter(x => {
-        const readPostNumber = this.discourseInfo[x.gameId] || 0;
+  private findUnreadSmack(): Game[] {
+    const result = this.games.filter(x => {
+      const readPostNumber = this.discourseInfo[x.gameId] || 0;
 
-        return DiscourseInfo.isNewSmackTalkPost(x, this.user, readPostNumber);
-      })
-      .map(x => x.displayName);
+      return DiscourseInfo.isNewSmackTalkPost(x, this.user, readPostNumber);
+    });
 
     this.hasUnreadSmack = !!result.length;
 
