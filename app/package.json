@@ -32,5 +32,8 @@
   },
   "allowScripts": {
     "fsevents@2.3.3": true
+  },
+  "overrides": {
+    "semver": "^7.8.6"
   }
 }
