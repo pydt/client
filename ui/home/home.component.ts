@@ -17,11 +17,13 @@ import { PydtSettingsData, PydtSettingsFactory } from "../shared/pydtSettings";
 import { SafeMetadataLoader } from "../shared/safeMetadataLoader";
 
 const POLL_INTERVAL: number = 600 * 1000;
+const REMINDER_CHECK_INTERVAL: number = 60 * 1000;
 
 // What we've already shown a notification for, for as long as the app runs (the home screen is recreated
 // after playing a turn, so this can't live on the component). Every reload used to re-notify about any turn
 // that was still waiting, which looked like "it's your turn" when nothing had changed (forum #9205).
-const notifiedTurns = new Set<string>();
+// Turns map to when we last notified about them, for the optional "keep reminding me" setting.
+const notifiedTurns = new Map<string, number>();
 const notifiedSmackTalk = new Set<string>();
 
 interface GameWithYourTurn extends Game {
@@ -63,6 +65,8 @@ export class HomeComponent implements OnInit, OnDestroy {
   private user: User;
   private settings!: PydtSettingsData;
   private timerSub: Subscription;
+  private reminderSub: Subscription;
+  private waitingTurns: Game[] = [];
   private updateSub: Subscription;
   private settingsChangedSub: Subscription | null = null;
   private destroyed = false;
@@ -99,6 +103,11 @@ export class HomeComponent implements OnInit, OnDestroy {
 
       this.timerSub = $timer.subscribe(() => {
         void this.safeLoadGames();
+      });
+
+      // Reminders for turns still waiting come from what's already loaded, so they don't wait for the next poll
+      this.reminderSub = timer(REMINDER_CHECK_INTERVAL, REMINDER_CHECK_INTERVAL).subscribe(() => {
+        this.notifyTurns(this.waitingTurns);
       });
 
       // Live updates (new turn, new smack talk) refresh right away; polling stays as the fallback
@@ -138,6 +147,11 @@ export class HomeComponent implements OnInit, OnDestroy {
     if (this.timerSub) {
       this.timerSub.unsubscribe();
       this.timerSub = null;
+    }
+
+    if (this.reminderSub) {
+      this.reminderSub.unsubscribe();
+      this.reminderSub = null;
     }
 
     if (this.navigationSubscription) {
@@ -314,15 +328,8 @@ export class HomeComponent implements OnInit, OnDestroy {
 
     this.notifyMain();
 
-    const newTurns = turnsToNotify.filter(x => !notifiedTurns.has(`${x.gameId}:${x.gameTurnRangeKey}`));
-
-    if (newTurns.length) {
-      window.pydtApi.ipc.send(RPC_TO_MAIN.SHOW_NOTIFICATION, {
-        title: "Play Your Damn Turn!",
-        body: newTurns.map(x => x.displayName).join(", "),
-      });
-      newTurns.forEach(x => notifiedTurns.add(`${x.gameId}:${x.gameTurnRangeKey}`));
-    }
+    this.waitingTurns = turnsToNotify;
+    this.notifyTurns(turnsToNotify);
 
     const newSmackTalk = smackTalk.filter(x => !notifiedSmackTalk.has(`${x.gameId}:${x.latestDiscoursePostNumber}`));
 
@@ -333,6 +340,28 @@ export class HomeComponent implements OnInit, OnDestroy {
       });
       newSmackTalk.forEach(x => notifiedSmackTalk.add(`${x.gameId}:${x.latestDiscoursePostNumber}`));
     }
+  }
+
+  // Notifies about turns we haven't notified about yet, plus, with "keep reminding me" on, turns whose
+  // last notification is older than the reminder interval.
+  private notifyTurns(turns: Game[]): void {
+    const now = Date.now();
+    const reminderMs = this.settings?.turnReminder ? Math.max(1, this.settings.turnReminderMinutes) * 60 * 1000 : 0;
+    const due = turns.filter(x => {
+      const last = notifiedTurns.get(`${x.gameId}:${x.gameTurnRangeKey}`);
+
+      return last === undefined || (reminderMs > 0 && now - last >= reminderMs);
+    });
+
+    if (!due.length) {
+      return;
+    }
+
+    window.pydtApi.ipc.send(RPC_TO_MAIN.SHOW_NOTIFICATION, {
+      title: "Play Your Damn Turn!",
+      body: due.map(x => x.displayName).join(", "),
+    });
+    due.forEach(x => notifiedTurns.set(`${x.gameId}:${x.gameTurnRangeKey}`, now));
   }
 
   private findUnreadSmack(): Game[] {

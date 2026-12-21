@@ -124,6 +124,35 @@
               </small>
             </p>
           }
+          <div class="form-check">
+            <input
+              class="form-check-input"
+              type="checkbox"
+              name="turnReminder"
+              [(ngModel)]="settings.turnReminder"
+              id="turnReminder"
+            />
+            <label class="form-check-label" for="turnReminder"
+              >Keep reminding me about turns that are still waiting</label
+            >
+          </div>
+          @if (settings.turnReminder) {
+            <div class="mt-1 ms-4" [ngClass]="{ 'has-error': turnReminderMinutes.errors }">
+              <label class="col-form-label col-form-label-sm me-1" for="turnReminderMinutes">Every</label>
+              <input
+                type="number"
+                class="form-control form-control-sm d-inline-block"
+                [(ngModel)]="settings.turnReminderMinutes"
+                name="turnReminderMinutes"
+                #turnReminderMinutes="ngModel"
+                id="turnReminderMinutes"
+                required
+                min="1"
+                style="width: 100px"
+              />
+              <span class="ms-1">minutes</span>
+            </div>
+          }
           <div class="mt-2" [ngClass]="{ 'has-error': numSaves.errors }">
             <span>Archive</span>
             <input

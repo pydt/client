@@ -24,6 +24,9 @@ export class PydtSettingsData {
   civ6HotSeatAutoStart = false;
   autoDownload = false;
   autoPlay = false;
+  // Off: one notification per new turn (forum #9205). On: keep re-notifying about turns still waiting.
+  turnReminder = false;
+  turnReminderMinutes = 15;
 
   // Nothing saved yet: a fresh install, or nobody has saved Settings (only saving writes the file)
   readonly isNew: boolean;
@@ -40,6 +43,7 @@ export class PydtSettingsData {
 
       // Make sure numSaves is an int
       this.numSaves = parseInt(this.numSaves.toString(), 10);
+      this.turnReminderMinutes = parseInt(String(this.turnReminderMinutes), 10) || 15;
     }
 
     for (const civGame of civGames) {
