@@ -21,6 +21,8 @@ const MIN_RETRY_MS = 1000;
 const MAX_RETRY_MS = 5 * 60 * 1000;
 // AppSync's default; connection_ack tells us the real value
 const DEFAULT_KEEPALIVE_TIMEOUT_MS = 5 * 60 * 1000;
+const MIN_KEEPALIVE_TIMEOUT_MS = 30 * 1000;
+const MAX_KEEPALIVE_TIMEOUT_MS = 15 * 60 * 1000;
 
 const base64Url = (value: string) => btoa(value).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 
@@ -109,7 +111,11 @@ export class EventsService {
 
     switch (message.type) {
       case "connection_ack":
-        this.keepAliveTimeoutMs = message.connectionTimeoutMs || DEFAULT_KEEPALIVE_TIMEOUT_MS;
+        // Clamp what the server sends so a bad value can't make the keep-alive check useless
+        this.keepAliveTimeoutMs = Math.min(
+          MAX_KEEPALIVE_TIMEOUT_MS,
+          Math.max(MIN_KEEPALIVE_TIMEOUT_MS, Number(message.connectionTimeoutMs) || DEFAULT_KEEPALIVE_TIMEOUT_MS),
+        );
         this.resetKeepAlive(socket);
         socket.send(
           JSON.stringify({
@@ -153,7 +159,7 @@ export class EventsService {
       case "subscribe_error":
       case "error":
         // eslint-disable-next-line no-console
-        console.warn(`PYDT events ${message.type}`, message.errors);
+        console.warn("PYDT events %s", message.type, message.errors);
         // Usually a bad or logged-out token. Close and let the backoff slow the retries down; a new
         // token (login, user switch) reconnects right away through connect().
         socket.close();
