@@ -15,6 +15,7 @@ import { AuthService } from "./shared/authService";
 import { EventsService } from "./shared/eventsService";
 import { PydtSettingsFactory } from "./shared/pydtSettings";
 import { SafeMetadataLoader } from "./shared/safeMetadataLoader";
+import { TimeoutInterceptor } from "./shared/timeoutInterceptor";
 import { TurnCacheService } from "./shared/turnCacheService";
 
 export const configFactory = (): Configuration =>
@@ -54,6 +55,7 @@ export const appConfig: ApplicationConfig = {
     { provide: HTTP_INTERCEPTORS, useExisting: BusyService, multi: true },
     { provide: HTTP_INTERCEPTORS, useExisting: DateInterceptor, multi: true },
     { provide: HTTP_INTERCEPTORS, useExisting: MetadataCacheService, multi: true },
+    { provide: HTTP_INTERCEPTORS, useExisting: TimeoutInterceptor, multi: true },
     PlayTurnState,
     provideHttpClient(withXhr(), withInterceptorsFromDi()),
   ],
