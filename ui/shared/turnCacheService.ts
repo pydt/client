@@ -51,6 +51,22 @@ export class TurnDownloader {
     this.nextAttemptAt = Date.now() + Math.min(BASE_RETRY_BACKOFF_MS * 2 ** this.failureCount, MAX_RETRY_BACKOFF_MS);
   }
 
+  // The file isn't the whole save (an error response, or cut short). Never keep it: data$ is reused for
+  // as long as the turn's version matches. Retries once right away, then backs off like other failures.
+  private rejectDownload(reason: string): void {
+    // eslint-disable-next-line no-console
+    console.warn(`Bad turn download for ${this.game.gameId}: ${reason}`);
+    this.downloading = false;
+    this.registerFailure();
+
+    if (this.failureCount === 1) {
+      this.nextAttemptAt = 0;
+      this.startDownload();
+    } else {
+      this.error$.next("The turn didn't download correctly, please try again in a few minutes.");
+    }
+  }
+
   startDownload(): void {
     if (this.xhr || this.data$.value || this.downloading) {
       return;
@@ -109,6 +125,18 @@ export class TurnDownloader {
             const localXhr = this.xhr;
 
             this.xhr = null;
+
+            const received = (localXhr.response as ArrayBuffer | null)?.byteLength ?? 0;
+
+            if (localXhr.status !== 200) {
+              this.rejectDownload(`status ${localXhr.status}`);
+              return;
+            }
+
+            if (!received || (resp.size && received !== resp.size)) {
+              this.rejectDownload(`got ${received} of ${resp.size} bytes`);
+              return;
+            }
 
             try {
               this.curBytes$.next(this.maxBytes$.value);
