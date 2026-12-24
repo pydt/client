@@ -12,6 +12,7 @@ import {
 import { Router } from "@angular/router";
 import {
   GameService,
+  GameTurnResponse,
   SteamProfileMap,
   CivGame,
   CountdownUtility,
@@ -39,6 +40,10 @@ class UploadError extends Error {
     );
   }
 }
+
+// The API's own message if it sent one; a timeout or dropped connection has none
+const apiErrorMessage = (err: unknown, fallback: string): string =>
+  (err instanceof HttpErrorResponse && (err.error as { errorMessage?: string } | null)?.errorMessage) || fallback;
 
 @Component({
   selector: "pydt-play-turn",
@@ -154,7 +159,19 @@ export class PlayTurnComponent implements OnInit, OnDestroy {
     if (curData) {
       this.status = "Turn already downloaded, validating...";
 
-      const turn = await this.gameService.getTurn(this.playTurnState.game.gameId, "yup").toPromise();
+      let turn: GameTurnResponse;
+
+      try {
+        turn = await this.gameService.getTurn(this.playTurnState.game.gameId, "yup").toPromise();
+      } catch (err) {
+        // Usually the turn moved on since the game list loaded (skipped, reverted), or we're offline
+        // eslint-disable-next-line no-console
+        console.error("Error validating turn", err);
+        this.turnDownloader = null;
+        this.abort = true;
+        this.status = apiErrorMessage(err, "Couldn't validate this turn, please try again in a few minutes.");
+        return;
+      }
 
       if (turn.version === curData.version) {
         this.status = "Turn downloaded & validated, moving to save location...";
@@ -389,8 +406,7 @@ export class PlayTurnComponent implements OnInit, OnDestroy {
       this.status = "There was an error submitting your turn.  Please try again.";
 
       if (err instanceof HttpErrorResponse) {
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access
-        this.status = err.error.errorMessage;
+        this.status = apiErrorMessage(err, this.status);
       } else if (err instanceof UploadError) {
         this.status = err.message;
       }
