@@ -110,6 +110,12 @@ export class PlayTurnComponent implements OnInit, OnDestroy {
   }
 
   private async init(): Promise<void> {
+    // The game only lives in memory, so it's gone if the window reloads on this screen (Rollbar #2644)
+    if (!this.playTurnState.game) {
+      this.goHome();
+      return;
+    }
+
     this.abort = false;
     this.settings = await this.pydtSettingsFactory.getSettings();
 
