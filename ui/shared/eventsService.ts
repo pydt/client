@@ -24,6 +24,12 @@ const DEFAULT_KEEPALIVE_TIMEOUT_MS = 5 * 60 * 1000;
 const MIN_KEEPALIVE_TIMEOUT_MS = 30 * 1000;
 const MAX_KEEPALIVE_TIMEOUT_MS = 15 * 60 * 1000;
 
+// From opening the socket to a confirmed subscription; normally takes well under a second
+const SUBSCRIBE_TIMEOUT_MS = 30 * 1000;
+// How long a subscription has to last before the retry delay starts over. Some networks let us subscribe and
+// then drop the connection seconds later, and every reconnect also reloads the game list.
+const STABLE_CONNECTION_MS = 60 * 1000;
+
 const base64Url = (value: string) => btoa(value).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 
 // Live updates from the PYDT AppSync Events API, over the browser's own WebSocket (no AWS SDK). The
@@ -40,8 +46,10 @@ export class EventsService {
   private token = "";
   private retries = 0;
   private everSubscribed = false;
+  private subscribedAt = 0;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private keepAliveTimer: ReturnType<typeof setTimeout> | null = null;
+  private subscribeTimer: ReturnType<typeof setTimeout> | null = null;
   private keepAliveTimeoutMs = DEFAULT_KEEPALIVE_TIMEOUT_MS;
 
   // Safe to call often: only reconnects when the user or token changed
@@ -65,6 +73,7 @@ export class EventsService {
     this.steamId = "";
     this.token = "";
     this.retries = 0;
+    this.subscribedAt = 0;
     this.clearTimers();
 
     if (this.socket) {
@@ -89,12 +98,21 @@ export class EventsService {
 
     this.socket = socket;
 
+    // Without this, a lost reply while connecting would leave us waiting with no live updates
+    this.subscribeTimer = setTimeout(() => socket.close(), SUBSCRIBE_TIMEOUT_MS);
+
     socket.onopen = () => socket.send(JSON.stringify({ type: "connection_init" }));
     socket.onmessage = message => this.handleMessage(socket, message.data as string);
     socket.onclose = () => {
       if (this.socket === socket) {
         this.socket = null;
         this.connected.set(false);
+
+        if (this.subscribedAt && Date.now() - this.subscribedAt >= STABLE_CONNECTION_MS) {
+          this.retries = 0;
+        }
+
+        this.subscribedAt = 0;
         this.scheduleRetry();
       }
     };
@@ -134,7 +152,8 @@ export class EventsService {
       case "subscribe_success":
         // eslint-disable-next-line no-console
         console.log("Listening for PYDT events");
-        this.retries = 0;
+        this.clearSubscribeTimer();
+        this.subscribedAt = Date.now();
         this.connected.set(true);
 
         if (this.everSubscribed) {
@@ -191,7 +210,16 @@ export class EventsService {
     }, delay);
   }
 
+  private clearSubscribeTimer(): void {
+    if (this.subscribeTimer) {
+      clearTimeout(this.subscribeTimer);
+      this.subscribeTimer = null;
+    }
+  }
+
   private clearTimers(): void {
+    this.clearSubscribeTimer();
+
     if (this.retryTimer) {
       clearTimeout(this.retryTimer);
       this.retryTimer = null;
