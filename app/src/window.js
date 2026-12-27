@@ -34,6 +34,13 @@ ipcMain.on(RPC_TO_MAIN.UPDATE_TURNS_AVAILABLE, (event, turnState) => {
 
   win.setOverlayIcon(available ? path.join(__dirname, "../star.png") : null, available ? "Turns Available" : "");
 
+  // Number of turns waiting; 0 clears it. On macOS it's on the Dock icon (which stays there while the window
+  // is hidden) and needs the user to allow notifications. On Linux it depends on the desktop. Skipped on
+  // Windows, where it would replace the star set above.
+  if (process.platform !== "win32") {
+    app.setBadgeCount(turnState.count);
+  }
+
   if (appIcon) {
     initializeTrayIcons();
     // Red if available to grab attention, the normal icon is green
@@ -48,14 +55,8 @@ const buildTrayMenu = () =>
       click: () => {
         if (win.isVisible()) {
           win.hide();
-          if (process.platform === "darwin") {
-            app.dock.hide();
-          }
         } else {
           win.show();
-          if (process.platform === "darwin") {
-            app.dock.show();
-          }
         }
       },
     },
@@ -73,11 +74,6 @@ const updateMenu = async () => {
 
   // Initialize icon images with electron's nativeImage
   initializeTrayIcons();
-
-  // Hide dock icon on macOS
-  if (process.platform === "darwin") {
-    if (!win.isVisible()) app.dock.hide();
-  }
 
   if (!appIcon) {
     appIcon = new Tray(appIconGreen);
