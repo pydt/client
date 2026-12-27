@@ -41,26 +41,8 @@ ipcMain.on(RPC_TO_MAIN.UPDATE_TURNS_AVAILABLE, (event, turnState) => {
   }
 });
 
-const updateMenu = async () => {
-  const config = await getConfig("configData");
-
-  // Initialize icon images with electron's nativeImage
-  initializeTrayIcons();
-
-  // Hide dock icon on macOS
-  if (process.platform === "darwin") {
-    if (!win.isVisible()) app.dock.hide();
-  }
-
-  if (!appIcon) {
-    appIcon = new Tray(appIconGreen);
-    appIcon.setToolTip("Play Your Damn Turn Client");
-    appIcon.on("double-click", () => {
-      win.show();
-    });
-  }
-
-  const contextMenu = Menu.buildFromTemplate([
+const buildTrayMenu = () =>
+  Menu.buildFromTemplate([
     {
       label: win.isVisible() ? "Hide Client" : "Show Client",
       click: () => {
@@ -86,7 +68,37 @@ const updateMenu = async () => {
     },
   ]);
 
-  appIcon.setContextMenu(contextMenu);
+const updateMenu = async () => {
+  const config = await getConfig("configData");
+
+  // Initialize icon images with electron's nativeImage
+  initializeTrayIcons();
+
+  // Hide dock icon on macOS
+  if (process.platform === "darwin") {
+    if (!win.isVisible()) app.dock.hide();
+  }
+
+  if (!appIcon) {
+    appIcon = new Tray(appIconGreen);
+    appIcon.setToolTip("Play Your Damn Turn Client");
+    appIcon.on("double-click", () => {
+      win.show();
+    });
+
+    // macOS doesn't always send the window's show/hide events, which left the menu saying "Hide Client"
+    // for a hidden window. Build it on each click so it's always right.
+    if (process.platform === "darwin") {
+      const openTrayMenu = () => appIcon.popUpContextMenu(buildTrayMenu());
+      appIcon.on("click", openTrayMenu);
+      appIcon.on("right-click", openTrayMenu);
+    }
+  }
+
+  // macOS builds the menu when the icon is clicked instead (see above)
+  if (process.platform !== "darwin") {
+    appIcon.setContextMenu(buildTrayMenu());
+  }
 
   const aboutClick = () => {
     win.show();
