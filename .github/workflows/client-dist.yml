@@ -13,16 +13,17 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: "26"
-      - run: |
-          npm install
-          npm run dist-win
-          node scripts/uploadSourceMaps.js
+      # Separate steps: PowerShell only fails a multi-line step if its last command fails, which hid failed builds
+      - run: npm install
+      - run: npm run dist-win
         env:
           GH_TOKEN: ${{secrets.GITHUB_TOKEN}}
-          ROLLBAR_CLIENT_SERVER_TOKEN: ${{secrets.ROLLBAR_CLIENT_SERVER_TOKEN}}
           AZURE_CLIENT_ID: ${{secrets.AZURE_CLIENT_ID}}
           AZURE_CLIENT_SECRET: ${{secrets.AZURE_CLIENT_SECRET}}
           AZURE_TENANT_ID: ${{secrets.AZURE_TENANT_ID}}
+      - run: node scripts/uploadSourceMaps.js
+        env:
+          ROLLBAR_CLIENT_SERVER_TOKEN: ${{secrets.ROLLBAR_CLIENT_SERVER_TOKEN}}
   build-linux:
     runs-on: ubuntu-latest
     steps:
