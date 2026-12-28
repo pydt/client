@@ -29,14 +29,28 @@ const initializeTrayIcons = () => {
 
 ipcMain.handle(RPC_INVOKE.SET_FORCE_QUIT, (event, data) => (forceQuit = data));
 
+// Windows only: the number of turns waiting on the taskbar icon, or a star for just unread smack talk.
+// Windows draws these at 16x16, so there's only room for one digit. Our own images because
+// app.setBadgeCount isn't documented for Windows, and draws a dark circle that's hard to see on a dark taskbar.
+const setTaskbarOverlay = ({ count, hasUnreadSmack }) => {
+  if (count > 0) {
+    const image = count > 9 ? "badge-9-plus.png" : `badge-${count}.png`;
+    win.setOverlayIcon(path.join(__dirname, "../badges", image), `${count} ${count === 1 ? "turn" : "turns"} waiting`);
+  } else if (hasUnreadSmack) {
+    win.setOverlayIcon(path.join(__dirname, "../star.png"), "Unread smack talk");
+  } else {
+    win.setOverlayIcon(null, "");
+  }
+};
+
 ipcMain.on(RPC_TO_MAIN.UPDATE_TURNS_AVAILABLE, (event, turnState) => {
   const available = turnState.count > 0 || turnState.hasUnreadSmack;
 
-  win.setOverlayIcon(available ? path.join(__dirname, "../star.png") : null, available ? "Turns Available" : "");
+  setTaskbarOverlay(turnState);
 
   // Number of turns waiting; 0 clears it. On macOS it's on the Dock icon (which stays there while the window
   // is hidden) and needs the user to allow notifications. On Linux it depends on the desktop. Skipped on
-  // Windows, where it would replace the star set above.
+  // Windows, where it would replace the overlay set above.
   if (process.platform !== "win32") {
     app.setBadgeCount(turnState.count);
   }
